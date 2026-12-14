@@ -1,0 +1,8 @@
+{
+  "name": "three",
+  "version": "0.185.0",
+  "private": true,
+  "type": "module",
+  "main": "./three.module.js",
+  "license": "MIT"
+}

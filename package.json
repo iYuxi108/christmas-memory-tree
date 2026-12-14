@@ -1,0 +1,28 @@
+{
+  "name": "interactive-christmas-tree",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "build": "vite build",
+    "test": "node tests/smoke.mjs",
+    "test:phase1": "node tests/phase-1.mjs",
+    "test:phase2": "node tests/phase-2.mjs",
+    "music": "node tools/compose.mjs"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "dependencies": {
+    "three": "file:vendor/three"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1",
+    "vite": "6.4.6"
+  },
+  "overrides": {
+    "rollup": "4.70.0"
+  }
+}
