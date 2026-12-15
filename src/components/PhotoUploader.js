@@ -1,5 +1,5 @@
-import { $, loadImage, readImage, squareCrop } from '../utils/helpers.js'
-import { PhotoStorage } from '../storage/PhotoStorage.js'
+import { examples } from '../storage/album.js'
+import { $, readImage, squareCrop } from '../utils/helpers.js'
 import { PAGE_SIZE } from '../scene/PhotoSystem.js'
 
 const MAX_BYTES=20*1024*1024
@@ -32,31 +32,15 @@ async function thumbnail(file) {
   return blobFromCanvas(canvas)
 }
 
-async function examplePhotos() {
-  const grid=await loadImage(import.meta.env.BASE_URL+'images/memories.png')
-  const size=Math.floor(grid.width/3)
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=size-4
-  const ctx=canvas.getContext('2d')
-  const photos=[]
-  for(const id of [3,0,2,4,1,6,7,5,8]){
-    ctx.drawImage(grid,(id%3)*size+2,Math.floor(id/3)*size+2,size-4,size-4,0,0,size-4,size-4)
-    const thumb=await blobFromCanvas(canvas)
-    photos.push({id,name:'示例照片',demo:true,thumb})
-  }
-  return photos.map(photo=>({...photo,url:URL.createObjectURL(photo.thumb)}))
-}
-
 export class PhotoUploader {
-  storage=new PhotoStorage()
   photos=[]
   urls=new Map()
-  examples=[]
   page=0
   ready=false
   busy=false
 
-  constructor(scene,viewer,toast) {
+  constructor(scene,viewer,toast,storage) {
+    this.storage=storage
     this.scene=scene
     this.viewer=viewer
     this.toast=toast
@@ -80,7 +64,7 @@ export class PhotoUploader {
         this.add(Array.from(e.dataTransfer.files))
     })
   }
-  get current(){ return this.photos.length ? this.photos : this.showDemo ? this.examples : [] }
+  get current(){ return this.photos.length ? this.photos : this.showDemo ? examples : [] }
 
   register({thumb,...row}){
     if(!this.urls.has(row.assetId)) this.urls.set(row.assetId,URL.createObjectURL(thumb))
@@ -96,17 +80,11 @@ export class PhotoUploader {
     }
   }
 
-  releaseExamples(){
-    for(const item of this.examples) URL.revokeObjectURL(item.url)
-    this.examples=[]
-  }
-
-  async init() {
+  async init(album) {
     try {
-      await this.storage.open()
-      const data=await this.storage.list()
+      const [data,showDemo]=await album
       this.photos=data.reverse().map(row=>this.register(row))
-      this.showDemo=await this.storage.useExamples() ?? true
+      this.showDemo=showDemo ?? true
       this.ready=true
     } catch(error) {
       this.showDemo=true
@@ -123,11 +101,6 @@ export class PhotoUploader {
     $('#clear').disabled=value || !this.photos.length || !this.ready
   }
   async refresh(){
-    if(this.photos.length || !this.showDemo) this.releaseExamples()
-    if(!this.photos.length && this.showDemo && !this.examples.length) {
-      try { this.examples=await examplePhotos() }
-      catch { this.toast('示例图片不可用，仍可添加自己的照片') }
-    }
     this.page=Math.min(this.page, Math.max(0,Math.ceil(this.photos.length/PAGE_SIZE)-1))
     const items=this.current.slice(this.page*PAGE_SIZE,(this.page+1)*PAGE_SIZE)
     $('#count').textContent=this.photos.length
@@ -165,7 +138,15 @@ export class PhotoUploader {
       card.querySelector('.remove').onclick=()=>this.confirm(item)
       grid.append(card)
     }
-    if(this.scene && await this.scene.photos.display(items)) this.toast('部分照片无法显示，请重新添加')
+    if(this.scene){
+      const display=this.scene.photos.display(items)
+      if(items[0]?.demo){
+        // Keep uploads and the album available during downloads.
+        display.then(failed=>{
+          if(failed) this.toast('部分示例照片加载失败，仍可添加自己的照片')
+        })
+      }else if(await display) this.toast('部分照片无法显示，请重新添加')
+    }
     this.lock(this.busy)
   }
 
@@ -242,7 +223,6 @@ export class PhotoUploader {
   dispose(){
     this.photos=[]
     this.releaseUnused()
-    this.releaseExamples()
     this.storage.close()
   }
 }

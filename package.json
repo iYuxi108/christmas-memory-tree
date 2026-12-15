@@ -7,6 +7,7 @@
     "dev": "vite",
     "preview": "vite preview",
     "build": "vite build",
+    "images": "node tools/prepare-images.mjs",
     "test": "node tests/smoke.mjs",
     "test:phase1": "node tests/phase-1.mjs",
     "test:phase2": "node tests/phase-2.mjs",

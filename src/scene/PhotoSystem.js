@@ -65,10 +65,10 @@ export class PhotoSystem extends T.Group {
     // each shared geometry and texture once, while opacity stays per card.
     const textures=new Map()
     let plane
-    // Partial failures don't prevent the remaining prints from loading.
-    const results=await Promise.allSettled(items.slice(0,PAGE_SIZE).map(async(item,i)=>{
+    const addCard=async (item,i)=>{
       if(!textures.has(item.url)){
-        textures.set(item.url,loadImage(item.url).then(img=>
+        const priority=item.demo ? (i<3 ? 'high' : 'low') : 'auto'
+        textures.set(item.url,loadImage(item.url,priority).then(img=>
           revision===this.revision ? printTexture(img) : null))
       }
       const map=await textures.get(item.url)
@@ -85,17 +85,41 @@ export class PhotoSystem extends T.Group {
       const speed=1.03+.39*((item.id*.618034)%1)
       const amplitude=.78+.42*((item.id*.414214)%1)
       const phase=(item.id*4.72)%(2*Math.PI)
-      card.userData={item,azimuth,roll,w,y,speed,amplitude,phase}
+      const fadeStart=item.demo ? performance.now() : null
+      card.userData={item,azimuth,roll,w,y,speed,amplitude,phase,fadeStart}
       card.scale.setScalar(w)
       this.add(card)
-    }))
-    return results.filter(r=>r.status==='rejected').length
+    }
+    // Three independent downloads. A slow or broken image never blocks its neighbors.
+    let next=0,failed=0
+    const count=Math.min(items.length,PAGE_SIZE)
+    const worker=async ()=>{
+      while(next<count && revision===this.revision){
+        const i=next++
+        try { await addCard(items[i],i) }
+        catch(error){
+          if(revision===this.revision){
+            failed++
+            console.warn('照片加载失败',error)
+          }
+        }
+      }
+    }
+    const limit=items[0]?.demo ? Math.min(3,count) : count
+    await Promise.all(Array.from({length:limit},worker))
+    return revision===this.revision ? failed : 0
   }
   update(t,angle,elevation,dt){
+    const now=performance.now()
     for(const frame of this.children) {
       const {azimuth,roll,w,y,speed,amplitude,phase}=frame.userData
       const delta=Math.atan2(Math.sin(azimuth-angle),Math.cos(azimuth-angle))
       frame.material.opacity=1-T.MathUtils.smoothstep(Math.abs(delta),1.34,1.86)
+      if(frame.userData.fadeStart!==null){
+        const age=now-frame.userData.fadeStart
+        frame.material.opacity*=T.MathUtils.smoothstep(age,0,300)
+        if(age>=300) frame.userData.fadeStart=null
+      }
       frame.visible=frame.material.opacity>.08
       if(!frame.visible) continue
       const swing=t*speed+phase

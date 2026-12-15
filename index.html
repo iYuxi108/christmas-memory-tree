@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#071124">
   <title>Merry Christmas! · 圣诞记忆树</title>
   <link rel="icon" type="image/svg+xml" href="./star.svg">
-  <link rel="preload" href="./images/winter.png" as="image" crossorigin>
+  <link rel="preload" href="./src/images/winter.webp" as="image" crossorigin fetchpriority="low">
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -28,7 +28,7 @@
     <canvas id="stage" aria-label="3D 圣诞树，拖动旋转，滚轮或双指缩放，点按照片可查看大图"></canvas>
     <div class="shade"></div>
     <header class="greeting">
-      <h1><img src="./images/greeting.png" alt="Merry Christmas!"></h1>
+      <h1><img src="./src/images/greeting.webp" alt="Merry Christmas!" fetchpriority="low" decoding="async"></h1>
       <p>愿每一份美好，都在此刻闪耀</p>
     </header>
     <div id="tools">
@@ -107,6 +107,6 @@
     <figure id="print"><img id="fullImage" alt=""><figcaption id="exampleNote">示例照片</figcaption></figure>
   </dialog>
   <div id="status" role="status" aria-live="polite" popover="manual"><span id="progress"></span><span id="toast"></span></div>
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/bootstrap.js"></script>
 </body>
 </html>

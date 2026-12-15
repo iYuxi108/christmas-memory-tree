@@ -36,8 +36,9 @@ export function disposeTree(root) {
   root.clear()
 }
 
-export function loadImage(url) {
+export function loadImage(url,priority='auto') {
   const img = new Image()
+  img.fetchPriority=priority
   img.decoding = 'async'
   return new Promise((resolve, reject) => {
     img.onload = () => resolve(img)

@@ -1,4 +1,4 @@
-import './style.css'
+import { storage,opened,album } from './storage/album.js'
 import { SceneManager } from './scene/SceneManager.js'
 import { PhotoViewer } from './components/PhotoViewer.js'
 import { PhotoUploader } from './components/PhotoUploader.js'
@@ -36,9 +36,10 @@ try{
   failure('无法启动 3D 场景。请使用支持 WebGL 2 的浏览器，启用硬件加速后刷新。你仍可管理照片。')
 }
 panel(scene)
-const uploader=new PhotoUploader(scene,viewer,toast)
-viewer.storage=uploader.storage
-const music=setupMusic(toast,uploader.storage,uploader.init())
+const uploader=new PhotoUploader(scene,viewer,toast,storage)
+viewer.storage=storage
+uploader.init(album)
+const music=setupMusic(toast,storage,opened)
 
 function dispose() {
   window.removeEventListener('resize',fitViewport)

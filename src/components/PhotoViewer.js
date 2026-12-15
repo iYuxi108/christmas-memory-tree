@@ -57,9 +57,12 @@ export class PhotoViewer {
     if(this.item || this.dialog.open) return
     this.item=item
     try {
-      const blob=item.demo ? item.thumb : await this.storage.original(item.id)
-      if(!blob) throw new Error()
-      const url=this.url=URL.createObjectURL(blob)
+      let url=item.url
+      if(!item.demo){
+        const blob=await this.storage.original(item.id)
+        if(!blob) throw new Error()
+        url=this.url=URL.createObjectURL(blob)
+      }
       const image=await loadImage(url)
       if(this.item!==item) return
       this.img.alt=item.name

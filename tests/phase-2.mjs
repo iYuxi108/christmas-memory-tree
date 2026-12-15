@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {mkdir} from 'node:fs/promises'
+import {mkdir,readFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 
 const url=process.env.TEST_URL || 'http://localhost:5173/'
@@ -68,24 +68,23 @@ async function showOriginal(){
 try {
   await mkdir('.test-output',{recursive:true})
   // Seed the old schema before loading any app module, in an isolated browser context.
-  // Fetch the real fixture before opening the synthetic v1 page. The latter has
-  // no network address space in Chrome, even when its URL uses the LAN IP.
-  const fixture=await page.request.get(new URL('images/memories.png',url).href)
-  assert.equal(fixture.status(),200)
+  const fixtures=await Promise.all([1,2,3,4,5].map(async n=>
+    'data:image/webp;base64,'+(await readFile('src/images/examples/0'+n+'.webp')).toString('base64')))
   const seedURL=new URL('seed.html',url).href
   await page.route(seedURL,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixtures</title><link rel="icon" href="data:,">'}))
   await page.goto(seedURL)
-  const data=await page.evaluate(async src=>{
-    const image=new Image()
-    image.src=src
-    await image.decode()
+  const data=await page.evaluate(async sources=>{
     const c=document.createElement('canvas')
     c.width=600
     c.height=480
-    const ctx=c.getContext('2d'), size=image.naturalWidth/3
+    const ctx=c.getContext('2d')
     const images=[]
     for(let i=0;i<5;i++){
-      ctx.drawImage(image,i%3*size+2,Math.floor(i/3)*size+size*.1,size-4,size*.8,0,0,600,480)
+      const image=new Image()
+      image.src=sources[i]
+      await image.decode()
+      const size=image.naturalWidth
+      ctx.drawImage(image,0,size*.1,size,size*.8,0,0,600,480)
       images.push(c.toDataURL('image/jpeg',.87).split(',')[1])
     }
     const bytes=Uint8Array.from(atob(images[0]),ch=>ch.charCodeAt(0))
@@ -102,7 +101,7 @@ try {
       open.onerror=()=>reject(open.error)
     })
     return images
-  },'data:image/png;base64,'+(await fixture.body()).toString('base64'))
+  },fixtures)
   const files=data.map((s,i)=>({name:'memory-'+i+'.jpg',mimeType:'image/jpeg',buffer:Buffer.from(s,'base64')}))
   // Count live objects in the real WebGL context without modifying production code.
   await page.addInitScript(()=>{
@@ -172,7 +171,8 @@ try {
   await click('#library')
   await click('#examples')
   await page.waitForSelector('#album',{state:'hidden'})
-  assert.equal((await resources()).urls,9)
+  await page.waitForFunction(base=>window.live.Texture===base+9,base.Texture)
+  assert.equal((await resources()).urls,0)
   for(let round=1;round<=3;round++){
     await page.setInputFiles('#files',files)
     await ready(5)

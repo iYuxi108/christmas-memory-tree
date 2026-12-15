@@ -60,11 +60,9 @@ playwright-report/
 # Only reviewed site assets
 /public/*
 !/public/star.svg
-!/public/images/
-/public/images/*
-!/public/images/greeting.png
-!/public/images/memories.png
-!/public/images/winter.png
+!/src/images/greeting.webp
+!/src/images/winter.webp
+!/src/images/examples/0[1-9].webp
 !/public/assets/
 /public/assets/*
 !/public/assets/music/

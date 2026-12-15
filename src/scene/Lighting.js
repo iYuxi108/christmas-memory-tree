@@ -1,3 +1,4 @@
+import winterUrl from '../images/winter.webp'
 import * as T from 'three'
 import { lightData, sparkles } from './ChristmasTree.js'
 import { random, TAU } from '../utils/helpers.js'
@@ -31,7 +32,7 @@ function starburst(uniforms) {
 }
 
 export function winterSky(scene) {
-  const map = new T.TextureLoader().load(import.meta.env.BASE_URL+'images/winter.png')
+  const map = new T.TextureLoader().load(winterUrl)
   map.colorSpace=T.SRGBColorSpace
   const uniforms={ map:{value:map}, aspect:{value:1}, shift:{value:0} }
   const sky = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
