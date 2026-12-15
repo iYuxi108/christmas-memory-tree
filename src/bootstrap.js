@@ -18,6 +18,7 @@ album.then(([rows,show])=>{
 })
 
 import('./main.js').catch(error=>{
+  document.querySelector('.greeting').style.visibility=''
   console.error('网页加载失败',error)
   const problem=document.getElementById('problem')
   problem.textContent='网页加载失败，请检查网络连接后刷新。'

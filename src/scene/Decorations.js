@@ -10,6 +10,7 @@ function batch(group, geo, material, parts) {
     if(color) mesh.setColorAt(i,new T.Color(color))
   })
   group.add(mesh)
+  return mesh
 }
 function transform(x,y,z,w,h,d,yaw=0,parent) {
   const m=new T.Matrix4().makeRotationY(yaw)
@@ -55,8 +56,15 @@ function baubles(group) {
         gl_FragColor=vec4(c,1.);
       }`,
   })
-  batch(group,new T.SphereGeometry(1,20,14),paint,balls)
-  batch(group,new T.CylinderGeometry(1,1,1,8),new T.MeshPhongMaterial({color:0xc88829}),caps)
+  // Keep each cap paired with its ball when revealing instances from the top.
+  const ornaments=batch(group,new T.SphereGeometry(1,20,14),paint,balls.reverse())
+  const hooks=batch(group,new T.CylinderGeometry(1,1,1,8),new T.MeshPhongMaterial({color:0xc88829}),caps.reverse())
+  const heights=balls.map(([matrix])=>matrix.elements[13])
+  group.revealBaubles=height=>{
+    let count=0
+    while(count<heights.length && heights[count]>=height) count++
+    ornaments.count=hooks.count=count
+  }
 }
 
 function loopGeometry() {
@@ -115,6 +123,14 @@ function gifts(group) {
 export function decorations(){
   const group=new T.Group()
   baubles(group)
+  const firstGift=group.children.length
   gifts(group)
+  group.revealGifts=progress=>{
+    for(let i=firstGift;i<group.children.length;i++){
+      const part=group.children[i]
+      part.visible=progress>0
+      part.scale.y=progress
+    }
+  }
   return group
 }

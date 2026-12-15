@@ -1,9 +1,10 @@
 import { MathUtils } from 'three'
+import { STAR_Y, STAR_RADIUS } from './sceneConfig.js'
 import { clamp, TAU } from '../utils/helpers.js'
 
 // The star fits in a sphere. The base includes the outer corners of the gifts
 // at every yaw, so turning the tree does not pump the camera in and out.
-const STAR_Y=8.02, STAR_RADIUS=.68, BASE_RADIUS=5.4
+const BASE_RADIUS=5.4
 const REST_DISTANCE=1.08
 
 export class CameraControls {
@@ -14,18 +15,25 @@ export class CameraControls {
   pointers=new Map()
   abort=new AbortController()
 
-  constructor(canvas,photos,camera,onPhoto) {
+  constructor(canvas,photos,camera,onPhoto,wish) {
     const opts={signal:this.abort.signal}
+    // A fast canvas swipe can suppress the next toolbar click on touch screens.
+    // Consume the native swipe here. Pointer events still drive orbit and pinch.
+    canvas.addEventListener('touchmove',e=>{
+      if(e.cancelable) e.preventDefault()
+    },{...opts,passive:false})
     const pick=e=>photos.pick(e.clientX,e.clientY,camera,canvas)
     const pinch=()=>{
       const [a,b]=this.pointers.values()
       return Math.hypot(a.x-b.x,a.y-b.y)
     }
     canvas.addEventListener('pointerdown',e=>{
-      if(e.button!==0) return
+      if(e.button!==0 || wish.active) return
       canvas.setPointerCapture(e.pointerId)
       this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
       this.dragged=this.pointers.size>1
+      this.starDown=!this.dragged && e.isPrimary && wish.hit(e)
+      this.pressTime=e.timeStamp
       this.startX=e.clientX
       this.startY=e.clientY
       photos.hover=null
@@ -34,9 +42,9 @@ export class CameraControls {
     canvas.addEventListener('pointermove',e=>{
       const p=this.pointers.get(e.pointerId)
       if(!p) {
-        if(e.pointerType==='mouse' && !this.pointers.size) {
+        if(!wish.active && e.pointerType==='mouse' && !this.pointers.size) {
           photos.hover=pick(e)
-          canvas.style.cursor=photos.hover ? 'pointer' : 'grab'
+          canvas.style.cursor=photos.hover || wish.hit(e) ? 'pointer' : 'grab'
         }
         return
       }
@@ -58,14 +66,23 @@ export class CameraControls {
     canvas.addEventListener('pointerup',e=>{
       if(!this.pointers.delete(e.pointerId)) return
       canvas.style.cursor='grab'
-      if(this.dragged || this.pointers.size) return
+      if(this.dragged || this.pointers.size || Math.hypot(e.clientX-this.startX,e.clientY-this.startY)>5) return
       const card=pick(e)
       if(card) onPhoto(card.userData.item,()=>photos.origin(card,camera,canvas))
+      else if(this.starDown && e.timeStamp-this.pressTime<600 && wish.hit(e)) wish.start()
     },opts)
-    canvas.addEventListener('lostpointercapture',e=>this.pointers.delete(e.pointerId),opts)
+    const cancel=e=>{
+      if(this.pointers.delete(e.pointerId)) {
+        this.dragged=true
+        canvas.style.cursor='grab'
+      }
+    }
+    canvas.addEventListener('pointercancel',cancel,opts)
+    canvas.addEventListener('lostpointercapture',cancel,opts)
     canvas.addEventListener('pointerleave',()=>{photos.hover=null},opts)
     canvas.addEventListener('wheel',e=>{
       e.preventDefault()
+      if(wish.active) return
       const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
       this.setZoom(this.target.zoom*Math.exp(clamp(delta*.001,-.42,.42)))
     },{...opts,passive:false})

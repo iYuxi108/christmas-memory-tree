@@ -11,6 +11,9 @@
     "test": "node tests/smoke.mjs",
     "test:phase1": "node tests/phase-1.mjs",
     "test:phase2": "node tests/phase-2.mjs",
+    "test:phase3": "node tests/phase-3.mjs && node tests/star-music.mjs",
+    "test:visual": "node tests/visual-phase-1.mjs && node tests/visual-phase-2.mjs && node tests/visual-phase-3.mjs && node tests/wish-patterns.mjs",
+    "test:examples": "node tests/examples.mjs",
     "music": "node tools/compose.mjs"
   },
   "engines": {

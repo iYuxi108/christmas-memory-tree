@@ -1,6 +1,7 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
-import {readFile,mkdir} from 'node:fs/promises'
+import {readFile,mkdir,writeFile,truncate,unlink} from 'node:fs/promises'
+import {randomUUID} from 'node:crypto'
 import {ChristmasTree} from '../src/scene/ChristmasTree.js'
 import {disposeTree} from '../src/utils/helpers.js'
 import {Vector3,PerspectiveCamera} from 'three'
@@ -35,6 +36,7 @@ const sample=Buffer.from(bytes.subarray(0,96044))
 sample.writeUInt32LE(sample.length-8,4)
 sample.writeUInt32LE(sample.length-44,40)
 const song={name:'冬夜 01.wav',mimeType:'audio/wav',buffer:sample}
+const oversized='.test-output/oversized-'+randomUUID()+'.wav'
 
 async function open(mobile=false,noStorage=false){
   const p=await browser.newPage(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2}:{viewport:{width:1366,height:768}})
@@ -68,6 +70,7 @@ async function open(mobile=false,noStorage=false){
   if(noStorage) await p.addInitScript(()=>Object.defineProperty(window,'indexedDB',{value:null}))
   await p.goto(url,{waitUntil:'networkidle'})
   await p.waitForSelector('#music:enabled')
+  if(await p.isVisible('#skipIntro')) await p.click('#skipIntro')
   return p
 }
 async function pick(p,file,tap=false){
@@ -112,13 +115,18 @@ try{
   await playing(p)
   const prev=await p.$eval('#audio',a=>a.src)
   await p.click('#changeTrack')
+  // Give Chrome a real path instead of serializing 30 MiB over the automation pipe.
+  await writeFile(oversized,sample,{flag:'wx'})
+  await truncate(oversized,30*1024*1024+1)
   for(const [file,expected] of [
     [{...song,name:'bad.txt'},'请选择'],
     [{...song,buffer:Buffer.from('bad audio')},'损坏'],
-    [{...song,buffer:Buffer.alloc(30*1024*1024+1)},'30 MiB']
+    [oversized,'30 MiB']
   ]){
+    const start=performance.now()
     await p.setInputFiles('#trackFile',file)
     await p.waitForFunction(s=>document.querySelector('#trackHint').textContent.includes(s),expected)
+    console.log('PASS rejected',expected,Math.round(performance.now()-start),'ms')
     assert.equal(await p.$eval('#audio',a=>a.src),prev)
   }
   const next={...song,name:'snow.wav'}
@@ -188,4 +196,5 @@ try{
 }finally{
   console.log({errors})
   await browser.close()
+  await unlink(oversized).catch(error=>{if(error.code!=='ENOENT') throw error})
 }

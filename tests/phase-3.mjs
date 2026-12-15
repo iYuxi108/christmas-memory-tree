@@ -57,6 +57,7 @@ async function open(mobile){
   })
   await p.goto(url,{waitUntil:'networkidle'})
   await p.waitForSelector('nav [data-add]:enabled')
+  await p.waitForSelector('#skipIntro',{state:'hidden',timeout:14000})
   await p.waitForFunction(()=>window.views>0)
   assert.equal(await p.isVisible('#problem'),false)
   return p
@@ -237,6 +238,8 @@ async function mobile(){
   await ready(3)
   await p.reload({waitUntil:'networkidle'})
   await ready(3)
+  await p.tap('#skipIntro')
+  await p.waitForSelector('#skipIntro',{state:'hidden'})
   await p.touchscreen.tap(192,409)
   await p.waitForSelector('#viewer[open]')
   await p.waitForFunction(()=>document.querySelector('#fullImage').naturalHeight===800)

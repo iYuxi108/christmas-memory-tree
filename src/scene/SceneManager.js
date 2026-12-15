@@ -8,12 +8,16 @@ import { PhotoSystem } from './PhotoSystem.js'
 import { addLighting, winterSky } from './Lighting.js'
 import { decorations } from './Decorations.js'
 import { Bloom } from './Bloom.js'
+import { StarWish } from './StarWish.js'
 
 export class SceneManager {
   scene=new T.Scene()
   camera=new T.PerspectiveCamera(31,1,.1,180)
   photos=new PhotoSystem()
-  uniforms={time:{value:0},height:{value:1}}
+  uniforms={
+    time:{value:0},height:{value:1},remaining:{value:0},
+    wishTime:{value:0},dissolve:{value:0},starGlow:{value:1}
+  }
   profile=deviceProfile()
   abort=new AbortController()
   last=0
@@ -25,11 +29,13 @@ export class SceneManager {
     if(!context) throw new Error('WebGL 2 不可用')
     this.renderer=new T.WebGLRenderer({canvas,context,alpha:false})
     this.bloom=new Bloom(this.renderer,this.profile.modest)
-    this.sky=winterSky(this.scene)
+    this.sky=winterSky(this.scene,this.uniforms,this.profile.modest)
     addLighting(this.scene,this.uniforms)
     this.tree=new ChristmasTree(this.uniforms,this.profile)
-    this.scene.add(this.tree,decorations(),this.photos,new SnowSystem(this.uniforms,this.profile))
-    this.controls=new CameraControls(canvas,this.photos,this.camera,onPhoto)
+    this.decor=decorations()
+    this.scene.add(this.tree,this.decor,this.photos,new SnowSystem(this.uniforms,this.profile))
+    this.wish=new StarWish(this)
+    this.controls=new CameraControls(canvas,this.photos,this.camera,onPhoto,this.wish)
     const opts={signal:this.abort.signal}
     window.addEventListener('resize',this.resize,opts)
     if(window.ResizeObserver){
@@ -73,7 +79,9 @@ export class SceneManager {
     this.last=0
     if(!document.hidden && !this.lost) this.frame=requestAnimationFrame(this.animate)
   }
-  animate=now=>{
+  animate=()=>{
+    // The first RAF timestamp may predate module loading and shader setup.
+    const now=performance.now()
     const elapsed=this.last ? (now-this.last)/1000 : .016
     const dt=Math.min(.09,elapsed)
     this.last=now
@@ -83,6 +91,10 @@ export class SceneManager {
     controls.update(this.camera,dt)
     this.sky.shift.value=.005*Math.sin(controls.angle)
     this.tree.update(t)
+    // Keep camera damping bounded but count the full visible time for both sequences.
+    // resume() clears last so background time is never included.
+    this.intro?.update(elapsed)
+    this.wish.update(elapsed)
     this.photos.update(t,controls.angle,controls.pitch,dt)
     this.bloom.render(this.scene,this.camera)
     if(this.quality>.63 && t>1.5){
@@ -95,8 +107,12 @@ export class SceneManager {
     }
     this.frame=requestAnimationFrame(this.animate)
   }
-  reset(){ this.controls.reset() }
+  reset(){
+    this.wish.finish()
+    this.controls.reset()
+  }
   dispose(){
+    this.intro?.dispose()
     this.layoutObserver?.disconnect()
     cancelAnimationFrame(this.frame)
     this.abort.abort()

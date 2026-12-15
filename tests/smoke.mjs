@@ -28,6 +28,7 @@ async function open(mobile=false, setup) {
   })
   if(setup) await setup(page)
   await page.goto(url,{waitUntil:'networkidle'})
+  await page.waitForSelector('#skipIntro',{state:'hidden',timeout:14000})
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))))
 }
 const click=selector=>page.locator(selector).click()

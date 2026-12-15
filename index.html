@@ -25,12 +25,13 @@
   </svg>
 
   <main>
-    <canvas id="stage" aria-label="3D 圣诞树，拖动旋转，滚轮或双指缩放，点按照片可查看大图"></canvas>
+    <canvas id="stage" aria-label="3D 圣诞树，拖动旋转，滚轮或双指缩放，点按照片查看大图，轻点树顶星星许愿"></canvas>
     <div class="shade"></div>
-    <header class="greeting">
+    <header class="greeting" style="visibility:hidden">
       <h1><img src="./src/images/greeting.webp" alt="Merry Christmas!" fetchpriority="low" decoding="async"></h1>
       <p>愿每一份美好，都在此刻闪耀</p>
     </header>
+    <button id="skipIntro" hidden>跳过开场<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m8-12 6 6-6 6"/></svg></button>
     <div id="tools">
       <div id="musicBox">
         <button class="round" id="music" aria-label="播放音乐" title="播放音乐" aria-pressed="false"><svg><use href="#musicIcon"/></svg></button>
@@ -47,7 +48,7 @@
         <span class="line"></span>
         <button id="reset"><svg><use href="#resetIcon"/></svg>重置视角</button>
       </nav>
-      <p class="tips"><svg><use href="#mouse"/></svg>拖动旋转<i></i><span class="desktop">滚轮缩放</span><span class="touch">双指缩放</span><i></i>点击照片查看</p>
+      <p class="tips"><svg><use href="#mouse"/></svg>拖动旋转<i></i><span class="desktop">滚轮缩放</span><span class="touch">双指缩放</span><i></i>点照片放大<i></i>点星星许愿</p>
     </footer>
     <input id="files" type="file" hidden multiple accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
     <audio id="audio" loop preload="none"></audio>

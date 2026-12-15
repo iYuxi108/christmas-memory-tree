@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { INTRO_DURATION } from './sceneConfig.js'
 import { geometry, random } from '../utils/helpers.js'
 
 export class SnowSystem extends T.Points {
@@ -12,7 +13,7 @@ export class SnowSystem extends T.Points {
       uniforms, transparent:true, depthWrite:false,
       vertexShader:`
         attribute vec3 params;
-        uniform float time, height;
+        uniform float time, height, remaining;
         varying float opacity,blur,phase,ice;
         void main(){
           vec3 p=position;
@@ -29,6 +30,7 @@ export class SnowSystem extends T.Points {
           gl_PointSize=clamp(size*(1.+blur),1.2,32.);
           opacity=smoothstep(1.7,7.,depth)*smoothstep(0.,.8,p.y)*
             (.33+.64*fract(params.z))*(1.-.5*blur)*(.8+.2*sin(phase*3.));
+          opacity*=1.-.9*smoothstep(5.,${INTRO_DURATION},remaining);
         }`,
       fragmentShader:`
         varying float opacity,blur,phase,ice;

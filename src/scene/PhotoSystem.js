@@ -56,6 +56,8 @@ export class PhotoSystem extends T.Group {
   mouse=new T.Vector2()
   revision=0
   hover=null
+  arrival=1
+  visibility=1
 
   async display(items) {
     const revision=++this.revision
@@ -86,7 +88,8 @@ export class PhotoSystem extends T.Group {
       const amplitude=.78+.42*((item.id*.414214)%1)
       const phase=(item.id*4.72)%(2*Math.PI)
       const fadeStart=item.demo ? performance.now() : null
-      card.userData={item,azimuth,roll,w,y,speed,amplitude,phase,fadeStart}
+      card.userData={item,azimuth,roll,w,y,speed,amplitude,phase,fadeStart,slot:i%slots.length}
+      if(this.arrival<1) card.material.opacity=0
       card.scale.setScalar(w)
       this.add(card)
     }
@@ -120,11 +123,15 @@ export class PhotoSystem extends T.Group {
         frame.material.opacity*=T.MathUtils.smoothstep(age,0,300)
         if(age>=300) frame.userData.fadeStart=null
       }
-      frame.visible=frame.material.opacity>.08
+      const start=frame.userData.slot*.085
+      const arrival=T.MathUtils.smoothstep(this.arrival,start,start+.32)
+      frame.material.opacity*=arrival*this.visibility
+      // Upload decoded textures during the intro, even before the first print appears.
+      frame.visible=this.arrival<1 || frame.material.opacity>.08
       if(!frame.visible) continue
       const swing=t*speed+phase
       frame.rotation.set(-elevation+.052*amplitude*Math.cos(swing),angle+delta*.36,roll+.038*amplitude*Math.sin(swing),'YXZ')
-      frame.position.y=y+.027*amplitude*Math.sin(.81*swing)
+      frame.position.y=y+.027*amplitude*Math.sin(.81*swing)+.36*(1-arrival)
       const target=w*(frame===this.hover ? 1.085:1)
       frame.scale.setScalar(T.MathUtils.damp(frame.scale.x,target,13,dt))
     }
