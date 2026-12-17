@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fadeTail } from './Density.js'
 import { INTRO_DURATION } from './sceneConfig.js'
 import { geometry, random } from '../utils/helpers.js'
 
@@ -9,11 +10,21 @@ export class SnowSystem extends T.Points {
       pos.push((rng()-.5)*36,rng()*16,(rng()-.5)*32)
       params.push(.32+rng()*.77,i%58===0 ? .31 : .027+rng()**3*.11,rng()*95)
     }
+    // Preserve snow crystals and depth-close flakes, trim the far field first.
+    const order=Array.from({length:profile.snow},(_,i)=>i)
+    const rank=i=>params[i*3+1]>.24?-1:Math.abs(pos[i*3+2])*.24+Math.abs(pos[i*3])
+    order.sort((a,b)=>rank(a)-rank(b))
+    for(const a of [pos,params]){
+      const copy=a.slice()
+      order.forEach((i,k)=>{for(let j=0;j<3;j++)a[3*k+j]=copy[3*i+j]})
+    }
     super(geometry({position:[pos,3],params:[params,3]}),new T.ShaderMaterial({
       uniforms, transparent:true, depthWrite:false,
       vertexShader:`
         attribute vec3 params;
         uniform float time, height, remaining;
+        uniform vec3 tail;
+        uniform vec2 nebula;
         varying float opacity,blur,phase,ice;
         void main(){
           vec3 p=position;
@@ -30,7 +41,8 @@ export class SnowSystem extends T.Points {
           gl_PointSize=clamp(size*(1.+blur),1.2,32.);
           opacity=smoothstep(1.7,7.,depth)*smoothstep(0.,.8,p.y)*
             (.33+.64*fract(params.z))*(1.-.5*blur)*(.8+.2*sin(phase*3.));
-          opacity*=1.-.9*smoothstep(5.,${INTRO_DURATION},remaining);
+          opacity*=(1.-.9*smoothstep(5.,${INTRO_DURATION},remaining))*(1.-nebula.x);
+          ${fadeTail}
         }`,
       fragmentShader:`
         varying float opacity,blur,phase,ice;

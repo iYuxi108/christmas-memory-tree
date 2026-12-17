@@ -30,7 +30,16 @@ export class CameraControls {
     canvas.addEventListener('pointerdown',e=>{
       if(e.button!==0 || wish.active) return
       canvas.setPointerCapture(e.pointerId)
-      this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+      const space=this.space?.()
+      const orbit=space?.active?space:null
+      if(orbit&&!orbit.canNavigate)return
+      this.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,orbit})
+      if(orbit){
+        if(this.pointers.size===1)orbit.navigation.begin(e.timeStamp)
+        else{orbit.navigation.end(e.timeStamp,true);this.distance=pinch()}
+        canvas.style.cursor='grabbing'
+        return
+      }
       this.dragged=this.pointers.size>1
       this.starDown=!this.dragged && e.isPrimary && wish.hit(e)
       this.pressTime=e.timeStamp
@@ -51,6 +60,19 @@ export class CameraControls {
       const dx=e.clientX-p.x,dy=e.clientY-p.y
       p.x=e.clientX
       p.y=e.clientY
+      if(p.orbit){
+        if(!p.orbit.canNavigate)return
+        const nav=p.orbit.navigation
+        if(this.pointers.size>1){
+          const dist=pinch()
+          nav.zoom(dist/Math.max(1,this.distance))
+          this.distance=dist
+        }else{
+          if(!nav.dragging)nav.begin(e.timeStamp)
+          nav.move(dx,dy,canvas.clientWidth,canvas.clientHeight,e.timeStamp,wish.reduced.matches)
+        }
+        return
+      }
       if(this.pointers.size>1){
         const dist=pinch()
         this.setZoom(this.target.zoom*this.distance/Math.max(dist,1))
@@ -64,7 +86,13 @@ export class CameraControls {
       }
     },opts)
     canvas.addEventListener('pointerup',e=>{
+      const p=this.pointers.get(e.pointerId)
       if(!this.pointers.delete(e.pointerId)) return
+      if(p.orbit){
+        if(!this.pointers.size)p.orbit.navigation.end(e.timeStamp)
+        canvas.style.cursor='grab'
+        return
+      }
       canvas.style.cursor='grab'
       if(this.dragged || this.pointers.size || Math.hypot(e.clientX-this.startX,e.clientY-this.startY)>5) return
       const card=pick(e)
@@ -72,6 +100,8 @@ export class CameraControls {
       else if(this.starDown && e.timeStamp-this.pressTime<600 && wish.hit(e)) wish.start()
     },opts)
     const cancel=e=>{
+      const p=this.pointers.get(e.pointerId)
+      p?.orbit?.navigation.end(e.timeStamp,true)
       if(this.pointers.delete(e.pointerId)) {
         this.dragged=true
         canvas.style.cursor='grab'
@@ -84,7 +114,10 @@ export class CameraControls {
       e.preventDefault()
       if(wish.active) return
       const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
-      this.setZoom(this.target.zoom*Math.exp(clamp(delta*.001,-.42,.42)))
+      const orbit=this.space?.()
+      if(orbit?.active){
+        if(orbit.canNavigate)orbit.navigation.zoom(Math.exp(clamp(-delta*.001,-.33,.33)))
+      }else this.setZoom(this.target.zoom*Math.exp(clamp(delta*.001,-.42,.42)))
     },{...opts,passive:false})
   }
 
@@ -96,6 +129,19 @@ export class CameraControls {
     this.bottom=1/(tan*Math.max(.1,2*(toolbarTop-gap)/height-1))
     this.side=height/(tan*Math.max(1,width-2*gap))
     this.restHeight=MathUtils.lerp(4.02,3.39,MathUtils.smoothstep(camera.aspect,.55,.92))
+  }
+  bookmark(){
+    return {angle:this.angle,pitch:this.pitch,zoom:this.zoom,target:{...this.target}}
+  }
+  cue({angle,pitch,zoom},immediate=false){
+    const delta=angle-this.angle
+    this.target={angle:this.angle+Math.atan2(Math.sin(delta),Math.cos(delta)),pitch,zoom}
+    if(immediate)Object.assign(this,this.target)
+  }
+  restore(view){
+    Object.assign(this,view)
+    this.target={...view.target}
+    this.pointers.clear()
   }
   setZoom(z){ this.target.zoom=clamp(z,1/REST_DISTANCE,1.35) }
   reset(){

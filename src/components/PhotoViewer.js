@@ -53,17 +53,18 @@ export class PhotoViewer {
     }
   }
 
-  async show(item,origin){
+  async show(item,origin,prepared){
     if(this.item || this.dialog.open) return
     this.item=item
     try {
-      let url=item.url
-      if(!item.demo){
+      let url=prepared?.url??item.url
+      if(prepared?.owned)this.url=url
+      if(!prepared&&!item.demo){
         const blob=await this.storage.original(item.id)
         if(!blob) throw new Error()
         url=this.url=URL.createObjectURL(blob)
       }
-      const image=await loadImage(url)
+      const image=prepared?.image??await loadImage(url)
       if(this.item!==item) return
       this.img.alt=item.name
       this.img.src=url
@@ -75,12 +76,14 @@ export class PhotoViewer {
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
         this.frame.animate([{transform:this.transform(),opacity:.63},{transform:'none',opacity:1}],
           {duration:440,easing:'cubic-bezier(.2,.76,.22,1)'})
+      return true
     }catch{
       if(this.dialog.open) this.dialog.close()
       if(this.url) URL.revokeObjectURL(this.url)
       this.url=null
       this.item=null
       this.toast('无法加载原图，请刷新或重新添加')
+      return false
     }
   }
 }

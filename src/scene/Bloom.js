@@ -63,9 +63,9 @@ export class Bloom {
     this.quad = new T.Mesh(new T.PlaneGeometry(2,2), this.blur)
     this.quad.frustumCulled = false
   }
-  resize(w,h,low) {
+  resize(w,h,level=2) {
     this.target.setSize(w,h)
-    let scale = low ? 4 : this.modest ? 3 : 2
+    let scale = level===0 ? 4 : (this.modest?3:2)+(2-level)*.75
     for (const pair of this.levels) {
       for (const rt of pair) rt.setSize(Math.max(1, Math.round(w/scale)),Math.max(1, Math.round(h/scale)))
       scale *= 2.6

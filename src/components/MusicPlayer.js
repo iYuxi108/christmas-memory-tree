@@ -1,3 +1,4 @@
+import {beatClock} from '../scene/BeatEnvelope.js'
 import { $ } from '../utils/helpers.js'
 
 const bundled=import.meta.env.BASE_URL+'assets/music/winter.wav'
@@ -23,10 +24,72 @@ function checkTrack(url){
   })
 }
 
+// The element feeds the speakers once. A silent side branch reads low-frequency
+// energy; changing tracks does not rewire, duplicate or restart the graph.
+function lighting(audio,toggle){
+  const accents=$('#accents'),clock=beatClock()
+  let accent=0
+  const reset=()=>{accent=0;level=0;clock.reset()}
+  audio.addEventListener('seeking',reset)
+  audio.addEventListener('seeked',reset)
+  accents.onchange=()=>clock.reset()
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  let context,source,meter,bins,failed=false,level=0
+  async function connect(){
+    if(failed||!toggle.checked||reduced.matches)return
+    try{
+      context??=new (window.AudioContext||window.webkitAudioContext)()
+      if(context.state!=='running')await context.resume()
+      if(source||failed||context.state!=='running')return
+      meter=context.createAnalyser()
+      meter.fftSize=2048
+      meter.smoothingTimeConstant=.67
+      bins=new Uint8Array(meter.frequencyBinCount)
+      source=context.createMediaElementSource(audio)
+      source.connect(context.destination)
+      source.connect(meter)
+    }catch{
+      failed=true
+      toggle.checked=false
+      toggle.disabled=accents.disabled=true
+      toggle.parentElement.title='当前浏览器不支持灯效分析，仍可播放音乐。'
+      if(!source)context?.close().catch(()=>{})
+    }
+  }
+  toggle.onchange=()=>{clock.reset();accents.disabled=!toggle.checked;if(!audio.paused)connect()}
+  function sample(dt){
+    accent=0
+    if(document.hidden||reduced.matches||audio.seeking){reset();return 0}
+    let goal=0
+    if(toggle.checked&&source&&context.state==='running'&&!audio.muted&&!audio.paused&&audio.readyState>=2){
+      meter.getByteFrequencyData(bins)
+      const hz=context.sampleRate/meter.fftSize
+      let peak=0
+      for(let i=Math.ceil(45/hz);i*hz<=310&&i<bins.length;i++)peak=Math.max(peak,bins[i]/255)
+      goal=.17*peak*peak*Math.sqrt(audio.volume)
+      if(accents.checked)accent=clock.sample(audio.currentTime,peak*peak)*Math.sqrt(audio.volume)
+    }else clock.reset()
+    level+=(goal-level)*(1-Math.exp(-dt*(goal>level?7:4.5)))
+    return level<.0001?0:Math.min(.17,level)
+  }
+  return {connect,sample,reset,get accent(){return accent},dispose(){
+    failed=true
+    source?.disconnect();meter?.disconnect()
+    if(context&&context.state!=='closed')context.close().catch(()=>{})
+  }}
+}
+
 export function setupMusic(toast,storage,ready){
   const button=$('#music'),audio=$('#audio'),box=$('#musicBox'),slider=$('#volume')
+  const light=lighting(audio,$('#pulse'))
   const dialog=$('#tracks'),name=$('#trackName'),hint=$('#trackHint')
   const picker=$('#trackFile'),choose=$('#pickTrack'),restore=$('#restoreTrack')
+  const seek=$('#trackSeek')
+  audio.ontimeupdate=audio.ondurationchange=()=>{
+    seek.disabled=!audio.src||!Number.isFinite(audio.duration)||audio.duration<=0
+    if(!seek.disabled){seek.max=audio.duration;seek.value=audio.currentTime}
+  }
+  seek.oninput=()=>{if(!seek.disabled)audio.currentTime=Number(seek.value)}
   const tip=hint.textContent
   let timer,customURL,disposed=false,busy=true,persistent=false
   function message(text,error=false){
@@ -65,13 +128,14 @@ export function setupMusic(toast,storage,ready){
   button.onclick=()=>{
     reveal()
     if(!audio.paused) audio.pause()
-    else play()
+    else {light.connect();play()}
   }
   audio.onplaying=()=>state(true)
   audio.onpause=()=>state(!audio.paused)
   audio.onerror=()=>{state(false);toast('未找到可播放的本地音乐，仍可正常浏览圣诞树')}
 
   function setTrack(url,title){
+    light.reset()
     const resume=!audio.paused
     audio.pause()
     audio.removeAttribute('src')
@@ -135,7 +199,11 @@ export function setupMusic(toast,storage,ready){
     message('存储不可用，选择仅在本次打开期间有效。')
   }).finally(()=>lock(false))
   return {
+    sample:light.sample,
+    get accent(){return light.accent},
+    get source(){return customURL||bundled},
     dispose(){
+      light.dispose()
       disposed=true
       clearTimeout(timer)
       audio.pause()

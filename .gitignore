@@ -60,6 +60,11 @@ playwright-report/
 # Only reviewed site assets
 /public/*
 !/public/star.svg
+!/public/pwa/
+/public/pwa/*
+!/public/pwa/tree.webmanifest
+!/public/pwa/icon-192.png
+!/public/pwa/icon-512.png
 !/public/demo.mp4
 !/src/images/greeting.webp
 !/src/images/winter.webp

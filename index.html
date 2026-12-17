@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#071124">
   <title>Merry Christmas! · 圣诞记忆树</title>
+  <link rel="manifest" href="./pwa/tree.webmanifest">
+  <link rel="apple-touch-icon" href="./pwa/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="./star.svg">
   <link rel="preload" href="./src/images/winter.webp" as="image" crossorigin fetchpriority="low">
 </head>
@@ -27,6 +29,8 @@
   <main>
     <canvas id="stage" aria-label="3D 圣诞树，拖动旋转，滚轮或双指缩放，点按照片查看大图，轻点树顶星星许愿"></canvas>
     <div class="shade"></div>
+    <canvas id="wishGlow" aria-hidden="true" hidden></canvas>
+    <p id="wishCaption" role="status" aria-live="polite" aria-atomic="true" dir="auto"></p>
     <header class="greeting" style="visibility:hidden">
       <h1><img src="./src/images/greeting.webp" alt="Merry Christmas!" fetchpriority="low" decoding="async"></h1>
       <p>愿每一份美好，都在此刻闪耀</p>
@@ -41,6 +45,11 @@
       <button class="round" id="fullscreen" title="进入全屏" aria-label="进入全屏"><svg><use href="#expand"/></svg></button>
     </div>
     <div id="problem" role="alert" hidden></div>
+    <p id="nebulaStatus" role="status" aria-live="polite"></p>
+    <div id="nebulaBar" role="group" aria-label="回忆星云" hidden>
+      <button id="nebulaPick" class="primary">抽一张回忆</button>
+      <button id="nebulaExit">聚成树</button>
+    </div>
     <footer>
       <nav aria-label="圣诞树操作">
         <button class="primary" data-add disabled><svg><use href="#add"/></svg>添加照片</button>
@@ -57,8 +66,11 @@
   <dialog class="panel" id="tracks" aria-labelledby="trackHeading">
     <div class="panelHead">
       <h2 id="trackHeading">背景音乐</h2>
+      <label class="pulseSwitch"><input type="checkbox" id="pulse" checked>灯光律动</label>
       <button class="close" aria-label="关闭音乐设置" data-close><svg><use href="#close"/></svg></button>
     </div>
+    <label class="pulseSwitch"><input type="checkbox" id="accents">重点拍点亮树尖 · 静音或暂停后停止</label>
+    <label class="pulseSwitch">进度<input id="trackSeek" aria-label="音乐进度" type="range" min="0" max="1" value="0" step="0.01" disabled></label>
     <div class="currentTrack">
       <svg aria-hidden="true"><use href="#musicIcon"/></svg>
       <span id="trackName" dir="auto">默认曲目 · 冬日八音盒</span>
@@ -75,6 +87,7 @@
   <dialog class="panel" id="album" aria-labelledby="albumHeading">
     <div class="panelHead">
       <h2 id="albumHeading">我的相册</h2><span id="albumCount">0 张照片</span>
+      <button class="link" id="studioOpen" aria-haspopup="dialog">工具箱</button>
       <button class="close" aria-label="关闭相册" data-close><svg><use href="#close"/></svg></button>
     </div>
     <div class="body">
@@ -84,6 +97,7 @@
         <p>添加照片后，示例照片会自动隐藏。</p>
         <button id="examples">隐藏示例照片</button>
       </div>
+      <button class="link" id="dateOrder" aria-pressed="false" hidden>按拍摄日期浏览</button>
       <div id="grid"></div>
     </div>
     <p class="restriction">支持 JPG、PNG 和 WebP，可多选，每张不超过 20 MB</p>
@@ -92,6 +106,78 @@
       <button id="clear" disabled><svg><use href="#trash"/></svg>清空相册</button>
       <button class="primary" data-add disabled><svg><use href="#add"/></svg>添加照片</button>
     </div>
+  </dialog>
+  <dialog class="panel" id="studio" aria-labelledby="studioTitle">
+    <div class="panelHead"><h2 id="studioTitle">回忆工具箱</h2><button class="close" data-close aria-label="关闭工具箱"><svg><use href="#close"/></svg></button></div>
+    <div class="studioList">
+      <button id="nebulaOpen">回忆星云 <small>让这组照片散入星空，抽取一张回忆</small></button>
+      <button id="storyOpen">照片故事 <small>选 3～6 张，串成一段回忆</small></button>
+      <button id="wishes">星顶祝福 <small>轻点树顶星星，星尘聚成你的祝福</small></button>
+      <button id="installApp" hidden>安装到设备</button>
+      <button id="updateApp" hidden>重新打开并更新</button>
+      <small id="offlineNote" hidden></small>
+    </div>
+  </dialog>
+  <dialog class="panel" id="dateEditor" aria-labelledby="dateLabel">
+    <div class="panelHead"><h2 id="dateLabel">编辑拍摄日期</h2><button class="close" data-close aria-label="取消"><svg><use href="#close"/></svg></button></div>
+    <label class="field">拍摄日期<input id="dateValue" type="date" min="0001-01-01" max="9999-12-31"></label>
+    <p class="restriction">只修改本地相册记录，不改变原图。没有可靠日期时可留空。</p>
+    <div class="actions"><button id="dateClear">清空</button><button class="primary" id="dateSave">保存日期</button></div>
+  </dialog>
+  <dialog class="panel" id="storyEditor" aria-labelledby="storyTitle">
+    <div class="panelHead"><h2 id="storyTitle">照片故事</h2><span id="storyCount"></span><button class="close" data-close aria-label="关闭故事编辑"><svg><use href="#close"/></svg></button></div>
+    <p class="restriction">选择 3～6 张，每张可写 36 字。播放时自动保存本机故事。</p>
+    <p class="notice" id="storyEmpty">请先在相册添加至少 3 张照片。</p>
+    <label class="field">故事与短片转场<select id="storyTransition">
+      <option value="cut">直接切换</option><option value="fade">轻柔淡化</option><option value="dust">相片星尘 · 低画质时淡化</option>
+    </select></label>
+    <button class="link" id="storyChrono">所选照片按日期排列</button>
+    <div id="storyGrid"></div><div id="storyShots"></div>
+    <p id="storyHint" class="notice" role="status"></p>
+    <div class="actions"><button id="storySave">保存</button><button id="storyExport">导出短片</button><button class="primary" id="storyStart">播放故事</button></div>
+  </dialog>
+  <dialog class="panel" id="moviePanel" aria-labelledby="movieTitle">
+    <div class="panelHead"><h2 id="movieTitle">圣诞短片</h2><button class="close" data-close aria-label="关闭导出"><svg><use href="#close"/></svg></button></div>
+    <div class="filmSettings">
+      <label class="field">短片模板<select id="movieStyle"><option value="story">经典故事</option><option value="ribbon">金丝带巡游 · 片尾烟花</option></select></label>
+      <label class="field">画面比例<select id="movieLayout"><option value="wide">横屏 16:9 · 1920×1080</option><option value="tall">竖屏 9:16 · 1080×1920</option></select></label>
+    </div>
+    <div class="keyFrame"><button type="button" id="movieSample">预览构图</button><select aria-label="预览时刻" id="movieTime"><option value="2">开场</option><option value="15" selected>中段</option><option value="28.8">收尾</option></select></div>
+    <canvas id="movieStill" hidden aria-label="导出画面预览"></canvas>
+    <label class="field">本机生成 · 1080p / 30 fps · 30 秒<select id="movieFormat"></select></label>
+    <label class="movieCheck"><input type="checkbox" id="movieSound">配上当前音乐（仅使用有权分享的歌曲）</label>
+    <p class="restriction">短片包含所选照片和文字，保存前请确认隐私。中途关闭本窗口将取消生成。</p>
+    <label class="movieCheck" hidden><input type="checkbox" id="movieSync">按成片配乐同步灯带和树尖重拍</label>
+    <progress id="movieProgress" max="900" value="0" hidden></progress>
+    <video id="moviePreview" hidden controls playsinline preload="metadata"></video>
+    <p class="notice" id="movieStatus" role="status"></p>
+    <div class="actions">
+      <button id="moviePause" hidden>暂停生成</button>
+      <button id="movieStop" hidden>取消生成</button>
+      <a id="movieFile" hidden download>保存到本机</a>
+      <button id="movieRender" class="primary" disabled>生成短片</button>
+    </div>
+  </dialog>
+  <dialog id="storyPlayer" aria-label="照片故事播放">
+    <figure><div style="position:relative"><img id="storyPhoto" alt=""><canvas id="storyBlend" aria-hidden="true" hidden style="position:absolute;left:-16.0714%;top:-16.0714%;width:132.1428%;height:132.1428%;object-fit:contain;pointer-events:none"></canvas></div><figcaption id="storyCaption" dir="auto" aria-live="polite"></figcaption></figure>
+    <div class="storyBar"><small id="storyPosition"></small><button id="storyPrev">上一张</button><button id="storyPause">暂停</button><button id="storyNext">下一张</button><button id="storyExit">退出</button></div>
+  </dialog>
+  <dialog class="panel" id="wishEditor" aria-labelledby="wishTitle">
+    <div class="panelHead"><h2 id="wishTitle">星顶祝福</h2><button class="close" data-close aria-label="关闭祝福"><svg><use href="#close"/></svg></button></div>
+    <label class="field">祝福样式<select id="wishMode"><option value="text">键入文字</option><option value="ink">手写金粉</option></select></label>
+    <div id="typedWish">
+    <label class="field">写给重要的人 · 最多 24 个字符<input id="wishText" dir="auto" autocomplete="off" placeholder="愿我们每个冬天都在一起"></label>
+    <span id="wishCount" class="restriction"></span>
+    <p id="wishPreview" dir="auto"></p>
+    <button id="wishClear" class="link">清空文字</button>
+    </div>
+    <div id="inkWish" hidden>
+      <p class="restriction">用手指或鼠标在下方书写，笔迹按书写顺序点亮。</p>
+      <canvas id="inkPad" width="1000" height="200" aria-label="金粉手写板" style="display:block;width:100%;aspect-ratio:5;touch-action:none;cursor:crosshair;background:#091628;border:1px solid #ffd77e66;border-radius:12px;margin:12px 0"></canvas>
+      <button id="inkUndo" class="link">撤销</button> <button id="inkClear" class="link">清空笔迹</button> <button id="inkPlay" class="link">预览</button>
+      <p id="inkHint" class="notice" role="status"></p>
+    </div>
+    <div class="actions"><button data-close>取消</button><button id="wishSave" class="primary">保存</button></div>
   </dialog>
   <template id="tile">
     <div class="tile"><button class="preview"><img loading="lazy" alt=""></button>
@@ -107,7 +193,7 @@
     <button class="round" id="exit" data-close aria-label="关闭大图"><svg><use href="#close"/></svg></button>
     <figure id="print"><img id="fullImage" alt=""><figcaption id="exampleNote">示例照片</figcaption></figure>
   </dialog>
-  <div id="status" role="status" aria-live="polite" popover="manual"><span id="progress"></span><span id="toast"></span></div>
+  <div id="status" role="status" aria-live="polite" popover="manual"><span id="progress"></span><span id="toast"></span><button hidden id="cancelImport" type="button">取消导入</button></div>
   <script type="module" src="./src/bootstrap.js"></script>
 </body>
 </html>

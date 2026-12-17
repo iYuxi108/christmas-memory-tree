@@ -50,6 +50,8 @@ h1 img{display:block;width:clamp(220px,min(23.5vw,38vh),465px);filter:brightness
 #music:hover,#music[aria-pressed=true]{background:#ffda9626}
 #changeTrack{height:44px;gap:10px;padding-right:16px;font-size:14px;color:#ffe1a9}
 #changeTrack:before{content:"";height:16px;width:1px;background:var(--edge)}
+.pulseSwitch{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;color:#edd9ad}
+#pulse{accent-color:#ffe29d}
 #tracks{width:min(390px,92vw)}
 .currentTrack{display:flex;gap:12px;padding:14px;align-items:center;color:var(--gold);background:#ffda9610;border-radius:14px}
 #trackName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -79,6 +81,50 @@ dialog[open]{animation:fade .22s}
 .close{margin-left:auto;width:34px;height:34px;border-radius:100%;background:#ffffff0f}
 h2{font-size:20px;font-weight:500;letter-spacing:.07em}
 #albumCount{color:var(--gold);font-size:13px}
+.link{color:var(--gold);font-size:13px;padding:7px 9px;border-radius:12px;background:#ffdb8d16}
+#wishPreview{font:600 clamp(20px,3.3vmin,32px)/1.45 "Segoe Script","Kaiti SC","STKaiti","KaiTi","DFKai-SB","Songti SC","SimSun","Noto Serif CJK SC","Microsoft YaHei",serif;letter-spacing:.055em;text-align:center;color:#ffe6ae;overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 0 13px #e3a14770,0 2px 5px #030916}
+#wishPreview{margin-top:16px;padding:28px 16px;background:radial-gradient(ellipse,#203455,#091422);border-radius:13px}
+#wishGlow,#wishCaption{position:absolute;left:50%;pointer-events:none}
+#wishGlow{top:0;transform:translateX(-50%)}
+#wishCaption{transform:translate(-50%,-50%);clip-path:inset(50%);overflow:hidden}
+#wishCaption:empty{display:none}
+/* The dialog itself can scroll. Never squeeze the grid rows underneath one
+   another when the sixth selection or a long label adds vertical space. */
+#storyEditor>*{flex:none}
+#storyGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));grid-auto-rows:max-content;align-content:start;gap:6px;max-height:max(110px,24vh);overflow:auto;margin:12px 0}
+#storyGrid button{width:100%;min-width:0;position:relative;border-radius:9px;overflow:hidden;aspect-ratio:1}
+#storyGrid img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#storyGrid [data-order]:after{content:attr(data-order);position:absolute;inset:0;background:#12182688;border:2px solid #ffdf98;color:white;display:grid;place-items:center;font-size:20px}
+#storyShots>div{display:flex;align-items:center;gap:4px;margin:5px 0}
+#storyShots button{min-width:30px;height:38px;color:#ffdc95;font-size:19px;border-radius:8px;background:#ffffff0c}
+#storyShots .textField{padding:9px 6px;font-size:14px}
+#storyShots img{width:36px;height:36px;border-radius:6px}
+body:has(#storyPlayer[open]) main :is(footer,#tools,.greeting){visibility:hidden}
+#storyPlayer{position:fixed;inset:0;max-width:none;max-height:none;width:100vw;height:var(--view-height);border:0;background:none;color:#fff;padding:0}
+#storyPlayer::backdrop{background:#03081833;backdrop-filter:none}
+#storyPlayer figure{position:absolute;left:6%;top:45%;transform:translateY(-50%) rotate(-3deg);width:min(31vw,51vh);max-height:69vh;background:#fff6e5;padding:12px 12px 20px;box-shadow:0 18px 56px #03051380;border-radius:3px}
+#storyPhoto{width:100%;display:block;object-fit:contain;max-height:46vh}
+#storyCaption{font:600 clamp(14px,2vmin,22px)/1.35 Georgia,"Microsoft YaHei",sans-serif;text-align:center;margin-top:10px;color:#41271c;overflow-wrap:anywhere}
+.storyBar{position:absolute;bottom:calc(4% + var(--bottom-inset));left:50%;transform:translateX(-50%);background:#0e172bef;border:1px solid #ffdf983b;border-radius:32px;padding:6px 10px;display:flex;gap:5px;align-items:center;white-space:nowrap}
+.storyBar button{height:40px;padding:0 11px;font-size:14px;color:#ffdf98}
+.storyBar small{padding:0 5px}
+@media(orientation:portrait){#storyPlayer figure{left:50%;width:min(70vw,46vh);transform:translate(-50%,-50%) rotate(-2deg)}}
+@media(max-width:380px){.storyBar{gap:1px;padding:4px}.storyBar button{padding:0 6px}}
+@media(max-height:410px){#storyPlayer figure{padding:6px;top:39%;width:38vw}#storyPhoto{max-height:35vh}#storyCaption{font-size:12px;margin-top:3px}.storyBar{bottom:2px;padding:2px 8px}}
+#movieProgress,#moviePreview{width:100%;margin-top:12px;accent-color:var(--gold)}
+#moviePreview{display:block;max-height:36vh;background:#080d1d;border-radius:12px}
+#movieFile{color:#ffdd9e;font-size:15px;text-underline-offset:5px}
+.movieCheck{display:flex;gap:5px;align-items:center;margin-top:14px;font-size:14px}
+.movieCheck input{accent-color:var(--gold)}
+#storyEditor .actions{flex-wrap:wrap}
+.studioList{display:grid;gap:10px;overflow:auto}
+.studioList button{flex-direction:column;align-items:flex-start;padding:13px 16px;gap:3px;border:1px solid #ecc67b40;border-radius:15px;background:linear-gradient(115deg,#ffdb8d12,#ffdb8d03);color:#ffe6af}
+.studioList small{color:#c7c7cf;white-space:normal;text-align:left}
+.field{display:grid;gap:7px;color:#ecd09d;font-size:14px}
+.field select,.field input,.field textarea,.textField{font:inherit;width:100%;min-width:0;background:#111723;color:#fff6e4;border:1px solid #ffffff32;border-radius:11px;padding:12px;outline-offset:2px}
+.notice{font-size:14px;line-height:1.6;color:#ffdda4;margin-top:14px;overflow-wrap:anywhere}
+.notice:empty{display:none}
+@media(max-width:370px){#album .panelHead h2{font-size:16px}#album .panelHead{gap:5px}#studioOpen{padding:6px}}
 .body{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:72px}
 .panelHead,.actions,.restriction,.privacy{flex:none}
 #empty{text-align:center;padding:30px 0}
@@ -109,6 +155,8 @@ figcaption{position:absolute;bottom:2%;width:100%;left:0;color:#94755a;text-alig
 #status,#problem{position:fixed;z-index:8;inset:auto auto 22% 50%;transform:translateX(-50%);font-size:14px;color:#fff2d6;padding:12px 20px;border-radius:16px;text-align:center;max-width:88vw;width:max-content;margin:0;pointer-events:none}
 #status:empty,#status:not(:has(span:not(:empty))){display:none}
 #progress:not(:empty)+#toast{display:none}
+#cancelImport{pointer-events:auto;margin-left:12px;color:var(--gold);min-height:36px;text-decoration:underline}
+#status:has(#cancelImport:not([hidden])){pointer-events:auto}
 #problem{inset:45% auto auto 50%;background:#172336;width:min(420px,86vw)}
 @media(pointer:coarse),(max-width:680px){
  .desktop,.tips svg{display:none}.touch{display:inline}
@@ -192,3 +240,34 @@ figcaption{position:absolute;bottom:2%;width:100%;left:0;color:#94755a;text-alig
 @media(prefers-reduced-motion:reduce){
  *{animation:none!important;transition:none!important}
 }
+
+#moviePanel .actions{flex-wrap:wrap}
+#movieStill{display:block;max-height:26vh;max-width:100%;margin:12px auto;border-radius:10px;background:#09152a}
+#moviePanel select{max-width:100%}
+.filmSettings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px}
+.keyFrame{display:flex;gap:12px;align-items:center;margin:12px 0}
+.keyFrame button{color:var(--gold);padding:8px 0}
+.keyFrame select{font:inherit;color:#fff5dd;background:#111723;border:1px solid #ffffff32;border-radius:10px;padding:7px}
+#moviePanel>*{flex:none}
+
+.inNebula :is(footer,#tools,.greeting){visibility:hidden}
+#nebulaBar{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;border:1px solid #ebbf7454;border-radius:32px;background:#121927ee;padding:5px;box-shadow:0 8px 26px #0003;z-index:2}
+#nebulaExit{color:#ffde98;padding:0 18px;height:42px}
+@media(max-height:450px){#nebulaBar{bottom:4px;padding:2px}#nebulaBar button{height:34px}}
+
+.feature{position:absolute;left:3px;top:4px;width:29px;height:30px;border-radius:50%;background:#0c101ce6;color:#ffe6b2;font-size:20px}
+.feature[aria-pressed=true]{background:#ffd988;color:#4b2b12;box-shadow:0 0 0 2px #fffb}
+
+#dateOrder{margin:0 0 10px}
+#grid>div{min-width:0}
+.dateLabel{width:100%;height:29px;font-size:clamp(10px,2.8vw,12px);color:#f2d397;font-variant-numeric:tabular-nums}
+.dateLabel:hover{text-decoration:underline}
+#storyChrono{align-self:flex-start;flex:none}
+
+.inNebula #nebulaBar{background:#131521e8;border-color:#c4b58e66;box-shadow:0 4px 26px #08080e99}
+.inNebula #nebulaBar .primary{background:linear-gradient(128deg,#fff0d4,#e4cda1 68%,#ceb185);color:#27211b;box-shadow:inset 0 1px #fff3df,0 0 16px #f2d19729}
+.inNebula #nebulaExit{color:#eee0c8}
+
+#nebulaStatus{display:none;position:absolute;bottom:calc(max(3%,env(safe-area-inset-bottom)) + 65px);left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;z-index:2;color:#e8dcc8;text-align:center;font-size:13px;text-shadow:0 2px 10px #01020a;pointer-events:none}
+.inNebula #nebulaStatus{display:block}
+@media(max-height:450px){#nebulaStatus{bottom:49px}}

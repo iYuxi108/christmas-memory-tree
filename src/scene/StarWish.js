@@ -1,5 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 import { TREE_HEIGHT, STAR_RADIUS } from './sceneConfig.js'
+import { CrownCaption } from './CrownCaption.js'
 import { nextPattern, samplePattern } from './WishPatterns.js'
 
 const duration=5.4
@@ -21,7 +22,8 @@ export const wishShader=`
     vec3 goal=center+wishTarget.xyz*beat;
     float a=params.y*4.1+shape*3.6+back*4.;
     vec3 arc=vec3(cos(a),sin(a),sin(params.y*1.7))*(.72+2.6*seed);
-    p.xyz=mix(p.xyz,goal,shape)+spread*arc;
+    vec3 current=mix(p.xyz,goal,shape);
+    p.xyz=current+spread*(arc+flow(current,wishTime,seed));
     float sweep=pow(.5+.5*cos(12.56637*u-6.*wishTime),9.);
     light=mix(light,wishColor*min(light.r,4.3)*(.6+.32*seed),shape);
     opacity*=mix(1.,.30+.21*sweep,shape)*(1.-.57*spread);
@@ -38,11 +40,13 @@ export class StarWish {
 
   constructor(scene){
     this.scene=scene
+    this.caption=new CrownCaption(scene)
+    this.message=''
   }
 
   hit(event){
     const {camera,tree,uniforms,renderer,lost}=this.scene
-    if(this.active || lost || uniforms.remaining.value>0) return false
+    if(this.active || this.scene.nebula?.active || lost || uniforms.remaining.value>0) return false
     const rect=renderer.domElement.getBoundingClientRect()
     const p=this.center.copy(tree.star.position).applyMatrix4(camera.matrixWorldInverse)
     const radius=STAR_RADIUS*rect.height*camera.projectionMatrix.elements[5]/(-2*p.z)
@@ -56,7 +60,10 @@ export class StarWish {
   // Lazily build each shape once. Only the two existing GPU buffers change.
   setPattern(index){
     const {wishTarget,wishColor}=this.scene.tree.particles.geometry.attributes
-    const sample=this.samples[index]??=samplePattern(index,wishTarget.count)
+    const count=this.scene.tree.particles.geometry.drawRange.count
+    const n=Math.min(count,wishTarget.count)
+    const key=index+':'+n
+    const sample=this.samples[key]??=samplePattern(index,n)
     wishTarget.array.set(sample.positions)
     wishColor.array.set(sample.colors)
     wishTarget.needsUpdate=wishColor.needsUpdate=true
@@ -76,20 +83,25 @@ export class StarWish {
     if(!this.active) return
     this.elapsed+=dt
     if(this.still){
-      if(this.elapsed>=1.6) this.finish()
+      if(this.elapsed>=1.6) this.finish(true)
       else this.pose(2.7)
-    }else if(this.elapsed>=duration || this.reduced.matches) this.finish()
+    }else if(this.elapsed>=duration || this.reduced.matches) this.finish(this.elapsed>=duration)
     else this.pose(this.elapsed)
   }
 
-  finish(){
+  finish(completed=false){
     if(!this.active) return
     this.pose(0)
     this.active=false
+    if(completed)this.onReveal?.()
   }
 
   pose(t){
     const {tree,decor,photos,uniforms,controls}=this.scene
+    this.caption.pose(t,this.message,this.still)
+    // With a message, gather the constellation back a little earlier. Hold the
+    // intact tree, star and lettering together before the 5.4 s clock ends.
+    if(this.message && !this.still && t>3.22) t=Math.min(duration,3.22+(t-3.22)*1.85)
     const intact=1-smoothstep(t,.18,1.11)+smoothstep(t,3.91,5.04)
     const star=1-smoothstep(t,.32,.73)+smoothstep(t,4.54,4.99)
     const flash=smoothstep(t,0,.2)*(1-smoothstep(t,.2,.65))

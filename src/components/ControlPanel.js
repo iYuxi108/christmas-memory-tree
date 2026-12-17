@@ -43,7 +43,7 @@ export function panel(scene) {
   }
   const status=$('#status')
   const observer=new MutationObserver(()=>{
-    const visible=status.textContent.trim().length>0
+    const visible=!!($('#progress').textContent||$('#toast').textContent)
     if(status.showPopover){
       if(visible) status.showPopover()
       else status.hidePopover()

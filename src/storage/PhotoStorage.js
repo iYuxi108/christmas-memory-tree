@@ -1,3 +1,4 @@
+import {captureDate,validDate} from './MemoryDate.js'
 const STORES=['photos','originals','thumbnails','settings']
 
 function upgrade(req,oldVersion){
@@ -78,6 +79,12 @@ export class PhotoStorage {
       }
     })
   }
+  ids(){
+    return this.run('readonly',({photos},done)=>{
+      const keys=photos.getAllKeys()
+      keys.onsuccess=()=>done(keys.result.reverse())
+    })
+  }
   list(){
     return this.run('readonly',({photos,thumbnails},done)=>{
       const rows=photos.getAll(), thumbs=new Map()
@@ -101,6 +108,26 @@ export class PhotoStorage {
       }
     })
   }
+  get(key){
+    return this.run('readonly',({settings},done)=>{
+      const read=settings.get(key)
+      read.onsuccess=()=>done(read.result)
+    })
+  }
+  saveWish(text,ink){
+    return this.run('readwrite',({settings})=>{
+      if(text)settings.put(text,'wish')
+      else settings.delete('wish')
+      if(ink)settings.put(ink,'handwriting')
+      else settings.delete('handwriting')
+    })
+  }
+  set(key,value){
+    return this.run('readwrite',({settings})=>{
+      if(value===undefined) settings.delete(key)
+      else settings.put(value,key)
+    })
+  }
   useExamples(){
     return this.run('readonly',({settings},done)=>{
       const req=settings.get('examples')
@@ -122,7 +149,23 @@ export class PhotoStorage {
     })
   }
 
-  async add(image,makeThumbnail){
+  updateDate(id,taken,legacyOnly=false){
+    if(taken!==null&&!validDate(taken))throw new Error('无效日期')
+    return this.run('readwrite',({photos},done)=>{
+      const r=photos.get(id)
+      r.onsuccess=()=>{
+        if(!r.result)return
+        if(!legacyOnly||r.result.taken===undefined){
+          r.result.taken=taken
+          photos.put(r.result)
+        }
+        done(r.result.taken)
+      }
+    })
+  }
+  async add(image,makeThumbnail,signal){
+    const taken=await captureDate(image)
+    signal?.throwIfAborted()
     const candidates=await this.run('readonly',({thumbnails},done)=>{
       const keys=thumbnails.index('size').getAllKeys(image.size)
       keys.onsuccess=()=>done(keys.result)
@@ -133,15 +176,18 @@ export class PhotoStorage {
         file.onsuccess=()=>done(file.result)
       })
       if(!existing || !await identical(image,existing)) continue
-      const row=await this.insert(image,key)
+      signal?.throwIfAborted()
+      const row=await this.insert(image,key,null,taken)
       if(row) return row
     }
-    return this.insert(image,null,await makeThumbnail(image))
+    const thumb=await makeThumbnail(image)
+    signal?.throwIfAborted()
+    return this.insert(image,null,thumb,taken)
   }
-  insert(image,existingId,thumb){
+  insert(image,existingId,thumb,taken){
     return this.run('readwrite',({photos,originals,thumbnails,settings},done)=>{
       function attach(assetId,thumb){
-        const row={assetId,name:image.name,size:image.size,type:image.type,uploadedAt:Date.now()}
+        const row={assetId,taken,name:image.name,size:image.size,type:image.type,uploadedAt:Date.now()}
         const id=photos.add(row)
         id.onsuccess=()=>done({...row,id:id.result,thumb})
         settings.put(false,'examples')
@@ -160,7 +206,9 @@ export class PhotoStorage {
     })
   }
   remove(id) {
-    return this.run('readwrite',({photos,originals,thumbnails})=>{
+    return this.run('readwrite',({photos,originals,thumbnails,settings})=>{
+      const main=settings.get('featured')
+      main.onsuccess=()=>{if(main.result===id)settings.delete('featured')}
       const photo=photos.get(id)
       photo.onsuccess=()=>{
         if(!photo.result) return
@@ -177,6 +225,7 @@ export class PhotoStorage {
   }
   clear() {
     return this.run('readwrite',({photos,originals,thumbnails,settings})=>{
+      settings.delete('featured')
       photos.clear()
       originals.clear()
       thumbnails.clear()

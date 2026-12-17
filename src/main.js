@@ -1,7 +1,12 @@
 import { storage,opened,album } from './storage/album.js'
 import { SceneManager } from './scene/SceneManager.js'
+import {MemoryNebula} from './scene/MemoryNebula.js'
 import { IntroAnimation } from './scene/IntroAnimation.js'
 import { PhotoViewer } from './components/PhotoViewer.js'
+import { offline } from './components/Offline.js'
+import { wishEditor } from './components/WishEditor.js'
+import { PhotoStory } from './components/PhotoStory.js'
+import { setupVideo } from './components/VideoPanel.js'
 import { PhotoUploader } from './components/PhotoUploader.js'
 import { panel, toast } from './components/ControlPanel.js'
 import { setupMusic } from './components/MusicPlayer.js'
@@ -52,17 +57,29 @@ if(scene){
 }
 panel(scene)
 const uploader=new PhotoUploader(scene,viewer,toast,storage)
+if(scene)scene.nebula=new MemoryNebula(scene,viewer,toast,uploader)
+else $('#nebulaOpen').disabled=true
 viewer.storage=storage
 uploader.init(album)
+$('#studioOpen').onclick=()=>$('#studio').showModal()
+const wish=wishEditor(scene,storage,opened)
+const story=new PhotoStory(uploader)
+if(import.meta.env.PROD)offline(uploader)
 const music=setupMusic(toast,storage,opened)
+if(scene){scene.sampleMusic=music.sample;scene.sampleAccent=()=>music.accent}
+const video=setupVideo(story,wish,music)
 
 function dispose() {
   window.removeEventListener('resize',fitViewport)
   window.removeEventListener('pageshow',fitViewport)
   viewport?.removeEventListener('resize',fitViewport)
+  video.dispose()
   music.dispose()
   uploader.dispose()
   scene?.dispose()
 }
 window.addEventListener('pagehide',e=>{ if(!e.persisted) dispose() })
 if(import.meta.hot) import.meta.hot.dispose(dispose)
+
+// Module exports also let the development regression suite inspect live objects.
+export {scene,uploader,viewer,music,storage,wish,story}

@@ -1,14 +1,9 @@
 import * as T from 'three'
-import { radiusAt } from './ChristmasTree.js'
+import { slots,prints,anchors } from './BranchLayout.js'
 import { clamp, disposeTree, loadImage, squareCrop } from '../utils/helpers.js'
 
 // Each half of the tree has nine staggered hanging points, ordered by prominence.
 // Entries are [angle around trunk, elevation, width, roll].
-const slots=[
-  [-.04,4.34,1.01,-.055],[-.49,2.74,.94,.12],[.91,3.9,.95,-.18],
-  [-1.02,5.34,.84,.2],[.65,2.39,.94,-.115],[.36,6.25,.76,-.155],
-  [-1.18,2.13,.88,.19],[1.22,1.91,.85,-.17],[.025,1.51,.94,.075],
-]
 export const PAGE_SIZE=slots.length*2
 
 function printTexture(img) {
@@ -29,8 +24,6 @@ function printTexture(img) {
   ctx.fillStyle='#3e241a'
   ctx.fillRect(46,102,356,356)
   squareCrop(ctx,img,48,104,352)
-  ctx.fillStyle='#ffe6b7'
-  ctx.fillRect(222,0,4,72)
   ctx.translate(225,77)
   ctx.rotate(-.085)
   const wood=ctx.createLinearGradient(-13,0,13,0)
@@ -59,6 +52,18 @@ export class PhotoSystem extends T.Group {
   arrival=1
   visibility=1
 
+  threads=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({
+    color:new T.Color(1.45,.77,.25),transparent:true,opacity:.94,depthWrite:false
+  }))
+  end=new T.Vector3()
+  constructor(){
+    super()
+    const attr=new T.BufferAttribute(new Float32Array(PAGE_SIZE*6),3).setUsage(T.DynamicDrawUsage)
+    this.threads.geometry.setAttribute('position',attr)
+    this.threads.geometry.setDrawRange(0,0)
+    this.threads.frustumCulled=false
+    this.threads.renderOrder=5
+  }
   async display(items) {
     const revision=++this.revision
     this.hover=null
@@ -75,20 +80,18 @@ export class PhotoSystem extends T.Group {
       }
       const map=await textures.get(item.url)
       if(revision!==this.revision) return
-      const [a,y,w,roll]=slots[i%slots.length]
-      const azimuth=a+(i>=slots.length ? Math.PI : 0)
-      const r=radiusAt(y)+1.00
+      const {angle:azimuth,x,y,z,w,roll}=prints[i]
       plane??=new T.PlaneGeometry(1.12,1.46)
       const card=new T.Mesh(plane,
         new T.MeshBasicMaterial({map,alphaTest:.08,transparent:true,side:T.DoubleSide,forceSinglePass:true}))
       card.renderOrder=6
-      card.position.set(r*Math.sin(azimuth),y,r*Math.cos(azimuth))
+      card.position.set(x,y,z)
       // Preserve each print's gentle swing when deleting or changing groups.
       const speed=1.03+.39*((item.id*.618034)%1)
       const amplitude=.78+.42*((item.id*.414214)%1)
       const phase=(item.id*4.72)%(2*Math.PI)
       const fadeStart=item.demo ? performance.now() : null
-      card.userData={item,azimuth,roll,w,y,speed,amplitude,phase,fadeStart,slot:i%slots.length}
+      card.userData={item,azimuth,roll,w,x,y,z,speed,amplitude,phase,fadeStart,slot:i%slots.length,anchor:anchors[i]}
       if(this.arrival<1) card.material.opacity=0
       card.scale.setScalar(w)
       this.add(card)
@@ -112,10 +115,15 @@ export class PhotoSystem extends T.Group {
     await Promise.all(Array.from({length:limit},worker))
     return revision===this.revision ? failed : 0
   }
-  update(t,angle,elevation,dt){
+  update(t,angle,elevation,dt,foliage){
+    const attr=this.threads.geometry.attributes.position
+    let n=0
     const now=performance.now()
     for(const frame of this.children) {
       const {azimuth,roll,w,y,speed,amplitude,phase}=frame.userData
+      frame.position.x=frame.userData.x
+      frame.position.z=frame.userData.z
+      if(frame.userData.item.id===this.excludeId){frame.visible=false;continue}
       const delta=Math.atan2(Math.sin(azimuth-angle),Math.cos(azimuth-angle))
       frame.material.opacity=1-T.MathUtils.smoothstep(Math.abs(delta),1.34,1.86)
       if(frame.userData.fadeStart!==null){
@@ -134,9 +142,20 @@ export class PhotoSystem extends T.Group {
       frame.position.y=y+.027*amplitude*Math.sin(.81*swing)+.36*(1-arrival)
       const target=w*(frame===this.hover ? 1.085:1)
       frame.scale.setScalar(T.MathUtils.damp(frame.scale.x,target,13,dt))
+      if(frame.material.opacity>.19){
+        this.end.copy(frame.userData.anchor)
+        if(foliage) this.end.multiply(foliage.scale).applyQuaternion(foliage.quaternion)
+        attr.setXYZ(n++,this.end.x,this.end.y,this.end.z)
+        this.end.set(0,.625,0).multiply(frame.scale).applyQuaternion(frame.quaternion).add(frame.position)
+        attr.setXYZ(n++,this.end.x,this.end.y,this.end.z)
+      }
     }
+    attr.needsUpdate=true
+    this.threads.geometry.setDrawRange(0,n)
+    this.threads.visible=n>0
   }
   pick(x,y,camera,canvas){
+    if(!this.visible||this.nebulaActive)return null
     const rect=canvas.getBoundingClientRect()
     this.mouse.set((x-rect.left)/rect.width*2-1,1-(y-rect.top)/rect.height*2)
     this.ray.setFromCamera(this.mouse,camera)

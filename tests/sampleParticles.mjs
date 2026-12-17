@@ -1,6 +1,6 @@
 // Run the production vertex shader in isolation with a fixed model/view.
 // Transform feedback separates individual drift from camera and group motion.
-export function sampleParticles({source,params}){
+export function sampleParticles({source,params,probe=false}){
   const gl=document.createElement('canvas').getContext('webgl2')
   const program=gl.createProgram()
   function attach(type,code){
@@ -49,6 +49,23 @@ export function sampleParticles({source,params}){
     const data=new Float32Array(count*5)
     gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,data)
     return data
+  }
+  if(probe){
+    function take(intro,wish,strength,step){
+      const set=(key,v)=>gl.uniform1f(gl.getUniformLocation(program,key),v)
+      set('flowStrength',strength)
+      // Reach the same absolute phase from different preceding time steps.
+      set('remaining',intro+step);set('wishTime',Math.max(0,wish-step));sample(2-step)
+      set('remaining',intro);set('wishTime',wish)
+      return sample(2)
+    }
+    const gap=(a,b)=>a.reduce((m,n,i)=>Math.max(m,Math.abs(n-b[i])),0)
+    const phases=[[6.2,0],[4.8,0],[0,1.1],[0,2.7],[0,4.1],[0,5.35],[0,0]]
+    return phases.map(([intro,wish])=>{
+      const a=take(intro,wish,1,1/30),b=take(intro,wish,1,1/120)
+      const base=take(intro,wish,0,1/30),low=take(intro,wish,.55,1/30)
+      return {intro,wish,stepError:gap(a,b),flow:gap(a,base),low:gap(low,base)}
+    })
   }
   const a=sample(0),b=sample(2)
   let moved=0,min=1,max=0,changed=0

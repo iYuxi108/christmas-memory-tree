@@ -18,7 +18,7 @@ function starburst(uniforms) {
       }`,
     fragmentShader:`
       varying vec2 v;
-      uniform float time,remaining,starGlow;
+      uniform float time,remaining,starGlow,musicPulse,starBeat;
       void main(){
         float r=length(v), a=atan(v.y,v.x);
         float breath=.5+.5*sin(time*1.32);
@@ -27,7 +27,7 @@ function starburst(uniforms) {
         float halo=(.44+.18*breath)*exp(-r*6.8);
         float light=halo+rays*(.8+.4*breath)*exp(-r*4.8);
         light*=(1.-smoothstep(2.32,2.92,remaining))*(1.+.9*exp(-abs(remaining-2.38)*5.));
-        gl_FragColor=vec4(vec3(1.5,.61,.105)*light*starGlow*(1.-smoothstep(.5,.95,r)),1.);
+        gl_FragColor=vec4(vec3(1.5,.61,.105)*light*starGlow*(1.+min(.14,musicPulse)+.42*starBeat)*(1.-smoothstep(.5,.95,r)),1.);
       }`,
   }))
   flare.position.set(0,STAR_Y,0)
@@ -110,7 +110,8 @@ export function addLighting(scene,uniforms) {
   edge.position.set(2,5,-4)
   const treeLight=new T.PointLight(0xff9425,32,10,1.6)
   treeLight.position.set(0,1.8,1)
-  scene.add(new T.HemisphereLight(0xffe1c3,0xca8757,.66),key,edge,treeLight,starburst(uniforms))
+  const flare=starburst(uniforms)
+  scene.add(new T.HemisphereLight(0xffe1c3,0xca8757,.66),key,edge,treeLight,flare)
 
   // Low pools of reflected light and particles scattered across the snow.
   const floor=new T.Mesh(new T.PlaneGeometry(19,17),new T.ShaderMaterial({
@@ -124,6 +125,7 @@ export function addLighting(scene,uniforms) {
     fragmentShader:`
       varying vec2 v;
       uniform float time,remaining,dissolve;
+      uniform vec2 nebula;
       void main(){
         float r=length(v);
         float noise=fract(123.4*sin(dot(floor(v*45.), vec2(12.45,7.45))));
@@ -131,7 +133,7 @@ export function addLighting(scene,uniforms) {
         float light=(.45*exp(-pow(abs(r-3.),2.)*.32)+.12*exp(-r*.18));
         light+=.54*exp(-abs(v.x)*.83-abs(v.y)*.14);
         light*=1.-smoothstep(1.95,3.65,remaining);
-        light*=1.-.65*dissolve;
+        light*=(1.-.65*dissolve)*(1.-nebula.x);
         gl_FragColor=vec4(vec3(1.,.365,.054)*variation*light*(1.-smoothstep(5.,8.,r)),1.);
       }`,
   }))
@@ -143,5 +145,7 @@ export function addLighting(scene,uniforms) {
     const a=TAU*rng(), r=2+rng()**2*4.8
     dots.dot(Math.sin(a)*r,rng()*.05,Math.cos(a)*r,.03+rng()*.11,(7-r)*rng()*.45)
   }
-  scene.add(sparkles(dots,uniforms))
+  const sparks=sparkles(dots,uniforms)
+  scene.add(sparks)
+  return {flare,floor,sparks}
 }

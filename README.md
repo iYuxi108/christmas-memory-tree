@@ -17,6 +17,7 @@
 
 - 拖动旋转，滚轮或双指缩放，点“重置视角”返回正面。
 - 点“添加照片”多选 JPG、PNG 或 WebP，每张不超过 20 MB。点相框查看大图，用“我的相册”切换照片组或删除照片。
+- 相册可按拍摄日期浏览，点日期可手动更正。回忆工具箱提供回忆星云、照片故事和星顶祝福。
 - 音乐默认关闭。点音符播放或暂停，点“换曲”选择本地音频（最大 30 MiB）或恢复默认曲目。
 
 每次打开或刷新页面都会播放一次约 7.4 秒的粒子汇聚动画。点“跳过开场”或按 Esc 可跳过本次动画。开启系统“减少动态效果”时直接显示完整圣诞树。
@@ -53,11 +54,13 @@ npm run dev
 | `npm run test:phase2` | 照片持久化和资源回收 |
 | `npm run test:phase3` | 移动端模拟、交互和自选音乐 |
 | `npm run test:visual` | 极光、光带、刷新重播、星顶动画与随机图案 |
-| `npm run test:examples` | 示例图加载、失败处理及相册恢复 |
+| `npm run test:examples` | 示例图加载、失败处理及切回本地相册 |
 
 ## GitHub Pages
 
 1. 确认 `public/` 和 `src/images/` 中的素材可以公开。保留 `vendor/three/` 及其许可证。
 2. 在仓库的 Settings → Pages → Build and deployment 中，将 Source 设为 GitHub Actions。
 3. 推送到 `main`，或在 Actions 中选择该分支手动运行 Deploy to GitHub Pages。
-4. 工作流仅发布 `dist/`，包含演示视频和 Three.js 许可证。成功后从部署记录打开网站，检查刷新开场、相框和星顶互动。
+4. 工作流检查页面与公开发布文件，只上传 `dist/`，包含演示视频及第三方许可说明。成功后从部署记录打开网站，检查刷新开场、相框和星顶互动。
+
+发布产物的 `third-party-notices.txt` 提供 Three.js（MIT）和 Mediabunny（MPL-2.0）的许可证及源码位置。
