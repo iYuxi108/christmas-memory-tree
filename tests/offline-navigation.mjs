@@ -23,21 +23,21 @@ async function snapshot(dir){
 const dist=await snapshot('dist')
 const html=String(dist.get('index.html'))
 const shell=JSON.parse(String(dist.get('sw.js')).split('const shell=new Set(')[1].split('.map(')[0])
-const entry=/src="\.\/(assets\/index-[\w-]+\.js)"/.exec(html)[1]
-const css=/href="\.\/(assets\/index-[\w-]+\.css)"/.exec(html)[1]
 const label=(page,name)=>page.replace('<html lang="zh-CN"','<html lang="zh-CN" data-release-fixture="'+name+'"')
 const asBuffer=(b)=>Buffer.from(b)
 const sha=(data,format='hex')=>createHash('sha256').update(data).digest(format)
 function release(name){
   const app=new Map(dist)
-  const js='assets/index-'+sha('js-'+name).slice(0,8)+'.js'
-  const style='assets/index-'+sha('css-'+name).slice(0,8)+'.css'
-  app.set(js,Buffer.concat([app.get(entry),asBuffer(';window.__testRelease='+JSON.stringify(name)+';')]))
-  app.set(style,Buffer.concat([app.get(css),asBuffer(':root{--test-release:'+name+'}')]))
-  app.delete(entry)
-  app.delete(css)
-  app.set('index.html',asBuffer(label(html.replaceAll(entry,js).replaceAll(css,style),name)))
-  const files=shell.map(p=>p===entry?js:p===css?style:p)
+  const js='assets/release-'+sha('js-'+name).slice(0,8)+'.js'
+  const style='assets/release-'+sha('css-'+name).slice(0,8)+'.css'
+  // Keep Vite's whole import graph exact. Its lazy chunks may import the
+  // original entry JS and preload original CSS by hashed filename.
+  app.set(js,asBuffer(';window.__testRelease='+JSON.stringify(name)+';'))
+  app.set(style,asBuffer(':root{--test-release:'+name+'}'))
+  const marked=html.replace('</head>','  <link rel="stylesheet" href="./'+style+'">\n</head>')
+    .replace('</body>','  <script type="module" src="./'+js+'"></script>\n</body>')
+  app.set('index.html',asBuffer(label(marked,name)))
+  const files=[...shell,js,style]
   const hash=Object.fromEntries(files.map(p=>[p,'sha256-'+sha(app.get(p),'base64')]))
   const version=sha(name).slice(0,16)
   app.set('sw.js',asBuffer(worker.replace('__REVISION__',version).replace('__SHELL__',JSON.stringify(files)).replace('__INTEGRITY__',JSON.stringify(hash))))
@@ -109,7 +109,10 @@ const count=p=>p.waitForFunction(()=>document.querySelector('#count').textConten
 const cachesFor=p=>p.evaluate(()=>caches.keys())
 async function assertRelease(p,name){
   await p.waitForFunction(name=>document.documentElement.dataset.releaseFixture===name,name)
-  await ready(p)
+  try{await ready(p)}catch(error){
+    const problem=await p.locator('#problem').textContent()
+    throw Error('Release '+name+' did not start: '+problem,{cause:error})
+  }
   assert.equal(await fixture(p),name)
   if(name!=='legacy'){
     assert.deepEqual(await p.evaluate(()=>[window.__testRelease,
