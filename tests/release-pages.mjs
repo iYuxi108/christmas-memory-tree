@@ -24,7 +24,9 @@ try{
       if(await p.isVisible('#skipIntro'))await click('skipIntro')
       assert.equal(await p.isVisible('#problem'),false)
       assert.ok(await p.evaluate(()=>!document.querySelector('#stage').getContext('webgl2').isContextLost()))
-      assert.equal(await p.locator('#tagsOpen,#tagDialog,#archives,#archive,#zipExport').count(),0)
+      assert.equal(await p.locator('#tagsOpen,#tagDialog,#archives,#archive,#zipExport,#installApp').count(),0)
+      assert.ok(await p.evaluate(()=>window.dispatchEvent(new Event('beforeinstallprompt',{cancelable:true}))),
+        'the page must not intercept browser installation')
       await p.setInputFiles('#files',[demo(0),demo(1),demo(2)])
       await p.waitForFunction(()=>document.querySelector('#count').textContent==='3'&&document.querySelector('nav [data-add]:enabled'))
       await click('library');await click('dateOrder')
@@ -34,7 +36,7 @@ try{
       await p.waitForSelector('#dateEditor',{state:'hidden'})
       assert.equal(await firstDate.textContent(),'2024-12-24')
       await click('studioOpen')
-      assert.deepEqual(await p.locator('.studioList button:visible').evaluateAll(a=>a.filter(x=>!['installApp','updateApp'].includes(x.id)).map(x=>x.id)),
+      assert.deepEqual(await p.locator('.studioList button:visible').evaluateAll(a=>a.filter(x=>x.id!=='updateApp').map(x=>x.id)),
         ['nebulaOpen','storyOpen','wishes'])
       await click('nebulaOpen')
       await p.waitForFunction(()=>!document.querySelector('#nebulaPick').disabled)

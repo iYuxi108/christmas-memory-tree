@@ -2,19 +2,8 @@ import {$} from '../utils/helpers.js'
 import {toast} from './ControlPanel.js'
 
 export function offline(uploader){
-  const install=$('#installApp'),update=$('#updateApp'),note=$('#offlineNote')
-  let prompt,applying=false
-  window.addEventListener('beforeinstallprompt',event=>{
-    event.preventDefault()
-    prompt=event
-    install.hidden=false
-  })
-  install.onclick=async()=>{
-    install.hidden=true
-    try{await prompt?.prompt()}catch{toast('暂时无法安装，请使用浏览器菜单。')}
-    prompt=null
-  }
-  window.addEventListener('appinstalled',()=>{install.hidden=true})
+  const update=$('#updateApp'),note=$('#offlineNote')
+  let applying=false
   const sw=navigator.serviceWorker
   if(!sw)return
   note.hidden=false

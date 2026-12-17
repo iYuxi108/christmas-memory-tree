@@ -17,9 +17,10 @@ try{
   await p.context().setOffline(true)
   await p.reload()
   await p.waitForFunction(()=>document.querySelector('#count').textContent==='20')
+  assert.equal(await p.locator('#installApp').count(),0)
   const click=id=>p.tap('#'+id)
   await click('library');await click('studioOpen')
-  assert.deepEqual(await p.locator('.studioList button:visible').evaluateAll(rows=>rows.map(el=>el.id).filter(id=>!['installApp','updateApp'].includes(id))),['nebulaOpen','storyOpen','wishes'])
+  assert.deepEqual(await p.locator('.studioList button:visible').evaluateAll(rows=>rows.map(el=>el.id).filter(id=>id!=='updateApp')),['nebulaOpen','storyOpen','wishes'])
   const check=()=>p.evaluate(()=>[...document.querySelectorAll('dialog[open]')].filter(d=>d.scrollWidth>d.clientWidth+2).map(d=>d.id))
   for(const [width,height] of [[280,510],[844,390],[390,844]]){
     await p.setViewportSize({width,height})
