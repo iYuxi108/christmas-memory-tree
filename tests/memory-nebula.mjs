@@ -96,7 +96,7 @@ await live(async p=>{
   await p.evaluate(()=>{app.scene.adaptive.level=0;app.scene.resize()})
   await open(p,tap)
   assert.deepEqual(await p.evaluate(()=>[app.scene.nebula.cloud.children.length,app.scene.nebula.cloud.stars.geometry.drawRange.count,
-    app.scene.nebula.cloud.stars.material.uniforms.time.value]),[2,7400,0])
+    app.scene.nebula.cloud.stars.material.uniforms.time.value]),[2,10600,0])
   const pt=await card(p)
   await p.touchscreen.tap(pt.x,pt.y)
   assert.equal(await p.isVisible('#viewer'),false)

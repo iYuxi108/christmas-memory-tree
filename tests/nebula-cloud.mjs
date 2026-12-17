@@ -24,7 +24,7 @@ for(const n of [3,1,9]){
         idle:m.idle.visible,gathering:m.draw.visible,light:m.light.visible,rims:m.light.geometry.drawRange.count,points:s.nebula.cloud.stars.geometry.drawRange.count,gl:!!s.renderer.getContext()&&!s.renderer.getContext().isContextLost()}
     })
     console.log(n,info)
-    assert.ok(info.hidden&&info.idle&&info.light&&info.rims===info.orbs&&info.gl&&info.points===16400&&!info.gathering&&!info.visible)
+    assert.ok(info.hidden&&info.idle&&info.light&&info.rims===info.orbs&&info.gl&&info.points===25500&&!info.gathering&&!info.visible)
     assert.ok(info.range>16&&info.colors>80&&info.clusters>=12&&info.clusters<=18&&info.orbs>=90&&info.count>3100)
     await p.mouse.click(touch?195:858,touch?360:426)
     assert.equal(await p.isVisible('#viewer'),false)
