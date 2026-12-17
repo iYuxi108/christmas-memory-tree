@@ -13,7 +13,11 @@ function offline(){
         ...Object.keys(bundle).filter(f=>f==='index.html'||/^assets\/.+\.(css|js|webp)$/.test(f))].sort()
       const template=readFileSync('src/offline-worker.js','utf8')
       const hash=createHash('sha256').update(template)
-      for(const name of names)hash.update(name).update(readFileSync(join(dir,name)))
+      const integrity=Object.fromEntries(names.map(name=>{
+        const bytes=readFileSync(join(dir,name))
+        hash.update(name).update(bytes)
+        return [name,'sha256-'+createHash('sha256').update(bytes).digest('base64')]
+      }))
       const notices=[
         ['vendor/three/LICENSE','three-LICENSE.txt'],
         ['node_modules/mediabunny/LICENSE','mediabunny-LICENSE.txt']
@@ -27,7 +31,8 @@ function offline(){
       ].join('\n'))
       writeFileSync(join(dir,'sw.js'),template
         .replace('__REVISION__',hash.digest('hex').slice(0,16))
-        .replace('__SHELL__',JSON.stringify(names)))
+        .replace('__SHELL__',JSON.stringify(names))
+        .replace('__INTEGRITY__',JSON.stringify(integrity)))
     }
   }
 }
